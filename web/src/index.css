@@ -1,0 +1,3 @@
+:root { --navy: #0b1f3a; --teal: #1fd1a5; --bg: #f4f8fb; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--navy); }

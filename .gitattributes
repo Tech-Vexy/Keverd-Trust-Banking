@@ -1,0 +1,7 @@
+* text=auto
+
+# Keep the Unix Gradle wrapper executable in shells on every OS.
+**/gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary

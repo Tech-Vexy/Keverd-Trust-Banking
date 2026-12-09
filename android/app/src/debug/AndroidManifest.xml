@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The shared networkSecurityConfig permits cleartext only to emulator host 10.0.2.2. -->
+</manifest>
