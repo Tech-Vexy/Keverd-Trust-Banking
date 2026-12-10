@@ -11,6 +11,25 @@ val props = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 fun p(key: String) = props.getProperty(key, "")
+fun supabasePublishableKey() = p("SUPABASE_PUBLISHABLE_KEY").ifBlank { p("SUPABASE_ANON_KEY") }
+
+// The published 1.0.0 AAR contains an empty classes.jar. Compile the official
+// sources artifact instead until Keverd publishes a working binary AAR.
+val keverdSourceJar = configurations.create("keverdSourceJar") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+val keverdSourcesDir = layout.buildDirectory.dir("generated/keverd-sources")
+val unpackKeverdSources = tasks.register<Copy>("unpackKeverdSources") {
+    from({
+        keverdSourceJar.resolve()
+            .filter { it.name.endsWith("-sources.jar") }
+            .map { zipTree(it) }
+    })
+    into(keverdSourcesDir)
+    exclude("META-INF/MANIFEST.MF")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
 
 android {
     namespace = "com.keverd.trustbanking"
@@ -23,10 +42,11 @@ android {
         versionName = "1.0"
         buildConfigField("String", "KEVERD_PUBLIC_KEY", "\"${p("KEVERD_PUBLIC_KEY")}\"")
         buildConfigField("String", "SUPABASE_URL", "\"${p("SUPABASE_URL")}\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${p("SUPABASE_ANON_KEY")}\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${supabasePublishableKey()}\"")
         buildConfigField("String", "API_BASE_URL", "\"${p("API_BASE_URL")}\"")
     }
     buildFeatures { compose = true; buildConfig = true }
+    sourceSets.getByName("main").java.srcDir(keverdSourcesDir)
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -34,8 +54,18 @@ android {
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) } }
 
+tasks.configureEach {
+    if (name.startsWith("compile") && name.endsWith("Kotlin")) {
+        dependsOn(unpackKeverdSources)
+    }
+}
+
 dependencies {
+    add(keverdSourceJar.name, "com.keverd:fraud-sdk:1.0.0:sources")
     implementation("com.keverd:fraud-sdk:1.0.0")
+    implementation("com.squareup.retrofit2:retrofit:2.9.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
+    implementation("com.google.code.gson:gson:2.10.1")
     implementation(platform("androidx.compose:compose-bom:2025.09.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")

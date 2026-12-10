@@ -127,7 +127,7 @@ object Api {
         val body = JSONObject().put("email", email).put("password", password).toString().toRequestBody(json)
         val res = call(
             Request.Builder().url(supabaseUrl(path))
-                .header("apikey", BuildConfig.SUPABASE_ANON_KEY).post(body).build(),
+                .header("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY).post(body).build(),
         )
         res.optString("access_token").ifBlank {
             throw IllegalStateException("Check your email to confirm your account, then sign in.")
@@ -151,7 +151,7 @@ object Api {
         val body = JSONObject().put("email", email).put("create_user", false).toString().toRequestBody(json)
         call(
             Request.Builder().url(supabaseUrl("otp"))
-                .header("apikey", BuildConfig.SUPABASE_ANON_KEY).post(body).build(),
+                .header("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY).post(body).build(),
         )
         Unit
     }
@@ -166,7 +166,7 @@ object Api {
             .toRequestBody(json)
         val res = call(
             Request.Builder().url(supabaseUrl("verify"))
-                .header("apikey", BuildConfig.SUPABASE_ANON_KEY).post(body).build(),
+                .header("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY).post(body).build(),
         )
         res.optString("access_token").ifBlank {
             throw IllegalStateException("Supabase did not return a new access token.")
@@ -209,7 +209,7 @@ object Api {
     suspend fun logout(token: String): Unit = withContext(Dispatchers.IO) {
         call(
             Request.Builder().url(supabaseUrl("logout"))
-                .header("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                .header("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
                 .header("Authorization", "Bearer $token")
                 .post("".toRequestBody(json))
                 .build(),

@@ -8,9 +8,12 @@
     "dev": "node --watch server.js",
     "test": "node --test"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "@keverdjs/node": "^1.0.1",
+    "@supabase/server": "^1.10.0",
     "@supabase/supabase-js": "^2.50.0",
     "dotenv": "^17.2.3",
     "express": "^4.21.0"

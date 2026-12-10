@@ -29,7 +29,7 @@ sequenceDiagram
     A->>K: verifyLogin (login context + device signals)
     K-->>A: Collection event ID
     A->>N: JWT + event ID /api/device-check
-    N->>S: Validate Supabase JWT
+    N->>N: Verify JWT (JWKS or legacy getUser)
     N->>K: verify(event ID) with server secret
     K-->>N: Device identity + risk decision
     N->>S: Atomic event consumption + device/history update
@@ -80,15 +80,18 @@ The server verifies the **collection event UUID** with `@keverdjs/node`. It does
 1. Run `supabase/schema.sql` in the Supabase SQL editor.
 2. Enable Email under **Authentication → Providers**.
 3. Configure email delivery. For a local prototype, email confirmation for initial sign-up can be disabled; the new-device step-up still needs to deliver an email OTP.
-4. Keep the service-role key on the Node server. Never put it in `local.properties` or Android code.
+4. Use a new-format `sb_secret_…` key for the Node admin/RPC client. Keep it and any legacy service-role key on the server only—never in `local.properties` or Android code.
+5. Configure Supabase JWT signing keys for local JWKS verification. The Android app uses only the public `sb_publishable_…` key.
 
 The schema uses row-level security for user-owned history. Server-side RPCs consume each Keverd event once and update device state/history transactionally.
+
+With a new secret configured, `@supabase/server` verifies Bearer JWTs against the project's JWKS, expected issuer, and `authenticated` audience, and creates the elevated RPC client. If only the legacy service-role configuration exists, the backend retains the previous hosted `supabase.auth.getUser()` and persistence behavior. The new verifier supports JWKS-based signing keys; legacy HS256 user tokens require that legacy fallback or a signing-key migration.
 
 ### 3. Node API
 
 ```bash
 cp .env.example .env
-# Fill in SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and KEVERD_SECRET_KEY
+# Fill in SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_JWKS_URL, and KEVERD_SECRET_KEY
 npm ci
 npm test
 npm run dev
@@ -101,10 +104,11 @@ The API listens on `http://localhost:8080` by default.
 Copy `android/local.properties.example` to `android/local.properties` and set:
 
 ```properties
-sdk.dir=C:\\Users\\YOUR_NAME\\AppData\\Local\\Android\\Sdk
+sdk.dir=C\:\\Users\\YOUR_NAME\\AppData\\Local\\Android\\Sdk
 KEVERD_PUBLIC_KEY=kv_pk_test_xxx
 SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
+# SUPABASE_ANON_KEY=legacy_public_anon_key  # fallback when the new property is blank
 API_BASE_URL=http://10.0.2.2:8080
 ```
 
@@ -143,7 +147,7 @@ Use **Android Settings → Apps → Keverd Trust Banking → Storage → Clear d
 npm test
 ```
 
-The Node suite covers recognition, pending-device rechecks, replay, OTP challenge confirmation, protected-payment decisions, invalid verification responses, auth failures, and persistence/upstream errors.
+The Node suite covers recognition, pending-device rechecks, replay, OTP challenge confirmation, protected-payment decisions, invalid verification responses, auth failures, and persistence/upstream errors. Additional local ES256/JWKS tests cover valid tokens, bad signatures, issuer/audience/expiry checks, JWKS outages, environment fallbacks, and RPC-client selection without contacting a real Supabase project.
 
 For the Android keypad unit tests and debug build, run from `android/` on a machine with a JDK and Android SDK:
 
@@ -159,13 +163,17 @@ Build and run the Android app through Android Studio for Compose/UI verification
 
 Live recognition requires valid Keverd and Supabase configuration. Mocked tests do not prove that a particular Android build retains its Keverd identity after app-data clearing or across every device/model.
 
+## Android SDK packaging note
+
+The published `com.keverd:fraud-sdk:1.0.0` AAR currently contains an empty `classes.jar`. To keep the build reproducible, `android/app/build.gradle.kts` downloads and compiles the matching official `sources` artifact while retaining the binary package's dependencies and resources. Remove this workaround after Keverd publishes a corrected binary AAR.
+
 ## Implementation notes and limitations
 
 - `allow` permits the trusted flow; `soft_challenge` and `hard_challenge` require step-up; `block` denies it.
 - Missing or unsupported verification results fail closed.
 - Each payment collects a fresh event and verifies it server-side; Keverd verification is billable, so the app does not poll it merely to refresh the UI.
 - Email OTP is a prototype step-up mechanism, not a claim of full banking-grade MFA or transaction signing.
-- The Node service role bypasses RLS and must remain server-only.
+- The Node secret/admin client (or legacy service-role fallback) bypasses RLS and must remain server-only. Publishable keys belong in Android; secret keys and JWKS settings do not.
 - The Cards screen and merchant list are illustrative Compose UI. No card network or payment processor is connected.
 
 ## Keverd references
