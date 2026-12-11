@@ -81,6 +81,9 @@ function createRequireUser(auth) {
       throw new HttpError(503, "AUTH_UNAVAILABLE", "Authentication is temporarily unavailable");
     }
     if (response?.error || !response?.data?.user?.id) {
+      if (Number(response?.error?.status) >= 500) {
+        throw new HttpError(503, "AUTH_UNAVAILABLE", "Authentication is temporarily unavailable");
+      }
       throw new HttpError(401, "INVALID_SESSION", "Invalid session");
     }
     req.user = response.data.user;

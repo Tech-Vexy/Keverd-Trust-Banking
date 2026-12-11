@@ -2,6 +2,8 @@
 sdk.dir=/path/to/Android/sdk
 KEVERD_PUBLIC_KEY=kv_pk_test_xxx
 SUPABASE_URL=https://xxxx.supabase.co
-SUPABASE_ANON_KEY=
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
+# Legacy public-key name is also accepted when the new property is blank.
+# SUPABASE_ANON_KEY=your_legacy_public_anon_key
 # Emulator reaches your computer at 10.0.2.2; use your https URL once deployed
 API_BASE_URL=http://10.0.2.2:8080

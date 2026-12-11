@@ -203,7 +203,8 @@ private class BankingState(private val scope: CoroutineScope) {
     }
 
     fun confirmOtp() {
-        val challengeId = check?.challengeId ?: run {
+        val challengeId = check?.challengeId.orEmpty()
+        if (challengeId.isBlank()) {
             otpError = "No challenge is available. Re-check this device first."
             return
         }
@@ -360,7 +361,7 @@ private fun BankingApp() {
     }
     val view = androidx.compose.ui.platform.LocalView.current
     val darkCanvas = state.token == null
-    SideEffect(darkCanvas) {
+    SideEffect {
         (view.context as? Activity)?.window?.let { window ->
             window.statusBarColor = Color.Transparent.toArgb()
             window.navigationBarColor = Color.Transparent.toArgb()
