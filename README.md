@@ -79,7 +79,7 @@ The server verifies the **collection event UUID** with `@keverdjs/node`. It does
 
 ### 2. Supabase
 
-1. Run `supabase/schema.sql` in the Supabase SQL editor.
+1. Link the Supabase CLI to the project, then run `supabase db push --remote` to apply the versioned files in `supabase/migrations/`. `supabase/schema.sql` is the readable schema reference and SQL Editor fallback.
 2. Enable Email under **Authentication → Providers**.
 3. Configure email delivery. For a local prototype, email confirmation for initial sign-up can be disabled; the new-device step-up still needs to deliver an email OTP.
 4. Use a new-format `sb_secret_…` key for the Node admin/RPC client. Keep it and any legacy service-role key on the server only—never in `local.properties` or Android code.

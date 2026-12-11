@@ -14,3 +14,4 @@ android/app/build
 android/captures
 *.iml
 .zcode/
+supabase/.temp/
