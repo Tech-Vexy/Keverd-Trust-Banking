@@ -40,9 +40,26 @@ data class Check(
 data class DemoPayment(
     val ok: Boolean,
     val reference: String,
+    val recipient: String,
     val amountCents: Int,
+    val balanceCents: Long,
     val deviceId: String,
     val createdAt: String,
+)
+
+data class DemoTransaction(
+    val reference: String,
+    val recipient: String,
+    val amountCents: Int,
+    val createdAt: String,
+)
+
+data class DemoAccount(
+    val accountNumber: String,
+    val currency: String,
+    val balanceCents: Long,
+    val openedAt: String,
+    val transactions: List<DemoTransaction>,
 )
 
 object Api {
@@ -185,11 +202,12 @@ object Api {
     }
 
     /** Uses a fresh Keverd event and the current JWT to authorize a simulated payment. */
-    suspend fun demoPayment(token: String, eventId: String, amountCents: Int): DemoPayment =
+    suspend fun demoPayment(token: String, eventId: String, amountCents: Int, recipient: String): DemoPayment =
         withContext(Dispatchers.IO) {
             val body = JSONObject()
                 .put("eventId", eventId)
                 .put("amountCents", amountCents)
+                .put("recipient", recipient)
                 .toString()
                 .toRequestBody(json)
             val r = call(
@@ -199,11 +217,44 @@ object Api {
             DemoPayment(
                 ok = r.optBoolean("ok", false),
                 reference = r.optString("reference"),
+                recipient = r.optString("recipient"),
                 amountCents = r.optInt("amount_cents", 0),
+                balanceCents = r.optLong("balance_cents", 0),
                 deviceId = r.optString("device_id"),
                 createdAt = r.optString("created_at"),
             )
         }
+
+    suspend fun demoAccount(token: String): DemoAccount = withContext(Dispatchers.IO) {
+        val r = http.newCall(
+            Request.Builder().url(backendUrl("/api/account")).header("Authorization", "Bearer $token").get().build(),
+        ).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val body = try { JSONObject(raw.ifBlank { "{}" }) } catch (_: JSONException) { JSONObject() }
+            if (!response.isSuccessful) {
+                val detail = body.optString("error").ifBlank { "Account request failed (HTTP ${response.code})" }
+                throw IllegalStateException(detail)
+            }
+            body
+        }
+        val history = r.optJSONArray("transactions")
+        DemoAccount(
+            accountNumber = r.optString("account_number"),
+            currency = r.optString("currency", "USD"),
+            balanceCents = r.optLong("balance_cents", 0),
+            openedAt = r.optString("opened_at"),
+            transactions = (0 until (history?.length() ?: 0)).mapNotNull { index ->
+                history?.optJSONObject(index)?.let { row ->
+                    DemoTransaction(
+                        reference = row.optString("reference"),
+                        recipient = row.optString("recipient"),
+                        amountCents = row.optInt("amount_cents", 0),
+                        createdAt = row.optString("created_at"),
+                    )
+                }
+            },
+        )
+    }
 
     /** Best-effort server logout. Local session state must be cleared independently by the caller. */
     suspend fun logout(token: String): Unit = withContext(Dispatchers.IO) {

@@ -10,10 +10,11 @@ The app includes four reference-designed screens—**Welcome, Home, Transfer, an
 - The same device can be recognised after sign-out/in and a new auth session.
 - An IP address is retained as audit evidence, not used as the device identity key.
 - A new or challenged device stays untrusted until email one-time-code verification succeeds.
-- A simulated payment requires a fresh Keverd verification and a trusted device.
+- A simulated transfer requires a fresh Keverd verification and a trusted device.
+- Each Supabase signup provisions a personal USD demo account. Transfers debit its persistent demo balance and appear in its history.
 - A consumed Keverd event cannot be replayed for another check or payment.
 
-> **No real money moves.** Transfers, card controls, balances, and merchant activity are clearly presented as demo data. The fingerprint artwork represents device trust; it does not claim Android BiometricPrompt authentication.
+> **No real money moves.** Accounts start with a simulated $12,480 balance. Transfers update only the demo ledger in Supabase; there is no bank rail or payment processor. Card controls and merchant activity remain illustrative. The fingerprint artwork represents device trust; it does not claim Android BiometricPrompt authentication.
 
 ## Architecture
 
@@ -79,9 +80,9 @@ The server verifies the **collection event UUID** with `@keverdjs/node`. It does
 
 ### 2. Supabase
 
-1. Link the Supabase CLI to the project, then run `supabase db push --remote` to apply the versioned files in `supabase/migrations/`. `supabase/schema.sql` is the readable schema reference and SQL Editor fallback.
+1. Link the Supabase CLI to the project, then run `supabase db push --remote` to apply the versioned files in `supabase/migrations/`. `supabase/schema.sql` is the readable schema reference and SQL Editor fallback. Signup provisions the demo account through an Auth-user trigger; existing users are backfilled.
 2. Enable Email under **Authentication → Providers**.
-3. Configure email delivery. For a local prototype, email confirmation for initial sign-up can be disabled; the new-device step-up still needs to deliver an email OTP.
+3. Configure email delivery. For a local prototype, email confirmation for initial sign-up can be disabled; the new-device step-up still needs to deliver an email OTP. The client already supports account creation, password sign-in, and OTP step-up for an existing account.
 4. Use a new-format `sb_secret_…` key for the Node admin/RPC client. Keep it and any legacy service-role key on the server only—never in `local.properties` or Android code.
 5. Configure Supabase JWT signing keys for local JWKS verification. The Android app uses only the public `sb_publishable_…` key.
 
@@ -129,7 +130,7 @@ npm ci
 npm run dev
 ```
 
-The web development server proxies `/api` to the Node.js backend at `http://localhost:8080` by default. Start the API from `backend/` first. Set `VITE_API_PROXY_TARGET` when the local API listens elsewhere. For deployment, configure Vercel with `backend/` as the API project's root directory and `web/` as the web project's root directory. For a deployed web client, either route `/api` through a same-origin reverse proxy or set `VITE_API_BASE_URL` to the Node API origin and configure the backend's `WEB_ORIGIN` to the exact web origin. Both clients call the same `/api/device-check`, `/api/device-check/confirm`, and `/api/demo-payment` endpoints. Supabase handles client authentication for both platforms, while device decisions and demo-payment authorization go through Node. Only public Supabase and Keverd keys belong in the web build.
+The web development server proxies `/api` to the Node.js backend at `http://localhost:8080` by default. Start the API from `backend/` first. Set `VITE_API_PROXY_TARGET` when the local API listens elsewhere. For deployment, configure Vercel with `backend/` as the API project's root directory and `web/` as the web project's root directory. For a deployed web client, either route `/api` through a same-origin reverse proxy or set `VITE_API_BASE_URL` to the Node API origin and configure the backend's `WEB_ORIGIN` to the exact web origin. Both clients use `/api/device-check`, `/api/device-check/confirm`, `/api/account`, and `/api/demo-payment`. Supabase handles client authentication and account signup; the backend verifies Keverd events, returns the authenticated user's demo account, and authorizes/debits transfers transactionally. Only public Supabase and Keverd keys belong in the web build.
 
 Build the backend container from the repository root with `docker build -f backend/Dockerfile backend`.
 
@@ -139,7 +140,7 @@ The standard Gradle 8.13 wrapper is included (with its JAR verified against Grad
 
 ### 1. Enrol the first device
 
-Open the app, choose **Sign in**, enter the demo account credentials, consent to device verification, and continue. Home shows the first-device enrolled state. Open the device-trust panel to see the stable short device ID, first-seen timestamp, IP, and Keverd evidence.
+Open the app, choose **Create account**, register with an email address and password, and confirm the email if Supabase requires it. Sign in, consent to device verification, and continue. Signup creates a separate demo account with an initial simulated balance. Home shows the first-device enrolled state. Open the device-trust panel to see the device ID, first-seen timestamp, IP, and Keverd evidence.
 
 ### 2. Return in a new session
 
@@ -151,7 +152,7 @@ Switch a physical phone between Wi-Fi and mobile data, or change the host/VPN eg
 
 ### 4. Try a second device
 
-Sign in to the same account on another emulator or phone. The app detects a new device and keeps **Send money** locked. Request the email code, enter it, and confirm the pending device. Only then can a fresh Keverd-verified demo payment succeed.
+Sign in to the same account on another emulator or phone. The app detects a new device and keeps **Send money** locked. Request the email code, enter it, and confirm the pending device. Only then can a fresh Keverd-verified demo transfer succeed. The account balance decreases and the transfer appears in recent activity.
 
 ### 5. Test cleared app data separately
 

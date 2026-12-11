@@ -34,9 +34,9 @@ async function createHarness(t) {
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const base = `http://127.0.0.1:${server.address().port}`;
 
-  async function request(path, { token = "session-a", body, rawBody, headers = {} } = {}) {
+  async function request(path, { method = "POST", token = "session-a", body, rawBody, headers = {} } = {}) {
     const response = await fetch(`${base}${path}`, {
-      method: "POST",
+      method,
       headers: {
         ...(body !== undefined || rawBody !== undefined ? { "content-type": "application/json" } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -114,6 +114,24 @@ test("first allowed login enrolls a trusted device and returns full evidence/his
     kind: "login",
   }]);
   assert.equal(h.repository.events.values().next().value.keverd_first_seen, "2020-01-01T00:00:00.000Z");
+});
+
+test("authenticated account endpoint returns an isolated simulated account and rejects anonymous access", async (t) => {
+  const h = await createHarness(t);
+  const account = await h.request("/api/account", { method: "GET" });
+  assert.equal(account.status, 200);
+  assert.match(account.body.account_number, /^4080\d{8}$/);
+  assert.equal(account.body.currency, "USD");
+  assert.equal(account.body.balance_cents, 1_248_000);
+  assert.deepEqual(account.body.transactions, []);
+
+  const other = await h.request("/api/account", { method: "GET", token: "session-b" });
+  assert.equal(other.status, 200);
+  assert.notEqual(other.body.account_number, account.body.account_number);
+
+  const anonymous = await h.request("/api/account", { method: "GET", token: null });
+  assert.equal(anonymous.status, 401);
+  assert.equal(anonymous.body.code, "AUTH_REQUIRED");
 });
 
 test("returning device supports changed IP/new session and recheck does not increment logins", async (t) => {
@@ -286,6 +304,9 @@ test("trusted allow payment succeeds and its verification event cannot be replay
   assert.equal(paid.body.ok, true);
   assert.ok(paid.body.reference);
   assert.equal(paid.body.amount_cents, 500);
+  assert.equal(paid.body.recipient, "Amara Njeri");
+  assert.equal(paid.body.balance_cents, 1_247_500);
+  assert.equal(paid.body.account.balance_cents, 1_247_500);
   assert.equal(paid.body.device_id, "device-1");
   assert.equal(paid.body.created_at, new Date(START).toISOString());
 

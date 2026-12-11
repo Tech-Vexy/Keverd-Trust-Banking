@@ -159,7 +159,14 @@ export class BankingService {
         challenge_id: null,
       });
     }
+    if (result?.trusted && risk.action === "allow") {
+      return { ...result, account: await repositoryCall(() => this.repository.getDemoAccount(userId)) };
+    }
     return result;
+  }
+
+  async getDemoAccount(userId) {
+    return repositoryCall(() => this.repository.getDemoAccount(userId));
   }
 
   assertRecentOtp(token, userId) {
@@ -180,7 +187,9 @@ export class BankingService {
     // Only then are its claims inspected for a recent Supabase OTP method.
     this.assertRecentOtp(token, userId);
     const result = await repositoryCall(() => this.repository.confirmChallenge({ userId, challengeId }));
-    if (!result?.error_code) return result;
+    if (!result?.error_code) {
+      return { ...result, account: await repositoryCall(() => this.repository.getDemoAccount(userId)) };
+    }
 
     switch (result.error_code) {
       case "CHALLENGE_EXPIRED":
@@ -192,7 +201,7 @@ export class BankingService {
     }
   }
 
-  async demoPayment({ userId, eventId, amountCents, requestIp }) {
+  async demoPayment({ userId, eventId, amountCents, recipient, requestIp }) {
     const risk = await this.verify(eventId);
     const result = await repositoryCall(() => this.repository.consumeDemoPayment({
       userId,
@@ -208,15 +217,21 @@ export class BankingService {
       keverdTimesSeen: risk.keverdTimesSeen,
       keverdFirstSeen: risk.keverdFirstSeen,
       keverdLastSeen: risk.keverdLastSeen,
+      recipient,
     }));
 
     if (!result?.ok) {
+      if (result?.reason === "INSUFFICIENT_FUNDS") {
+        throw new HttpError(409, "INSUFFICIENT_FUNDS", "The demo account does not have enough available funds", {
+          balance_cents: result.balance_cents,
+        });
+      }
       throw new HttpError(403, "PAYMENT_FORBIDDEN", "A trusted device with an allow decision is required", {
         device_id: risk.deviceId,
         action: risk.action,
         reasons: risk.reasons,
       });
     }
-    return result;
+    return { ...result, account: await repositoryCall(() => this.repository.getDemoAccount(userId)) };
   }
 }

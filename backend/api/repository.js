@@ -51,6 +51,10 @@ export class SupabaseRepository {
     });
   }
 
+  getDemoAccount(userId) {
+    return this.call("get_demo_account", { p_user_id: userId });
+  }
+
   consumeDemoPayment(args) {
     return this.call("consume_demo_payment", {
       p_user_id: args.userId,
@@ -66,6 +70,7 @@ export class SupabaseRepository {
       p_keverd_times_seen: args.keverdTimesSeen,
       p_keverd_first_seen: args.keverdFirstSeen,
       p_keverd_last_seen: args.keverdLastSeen,
+      p_recipient: args.recipient,
     });
   }
 }

@@ -32,7 +32,9 @@ type Check = {
   history?: HistoryRow[];
 };
 
-type DemoPayment = { ok: boolean; reference: string; amount_cents: number; device_id: string; created_at: string };
+type DemoTransaction = { reference: string; recipient: string; amount_cents: number; status: string; created_at: string };
+type DemoAccount = { account_number: string; currency: string; balance_cents: number; opened_at: string; transactions: DemoTransaction[] };
+type DemoPayment = { ok: boolean; reference: string; recipient: string; amount_cents: number; balance_cents: number; device_id: string; created_at: string };
 
 const KEVERD_KEY = import.meta.env.VITE_KEVERD_API_KEY as string | undefined;
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").trim().replace(/\/$/, "");
@@ -69,6 +71,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [check, setCheck] = useState<Check | null>(null);
+  const [account, setAccount] = useState<DemoAccount | null>(null);
   const [otpEmail, setOtpEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [otpBusy, setOtpBusy] = useState(false);
@@ -76,11 +79,21 @@ export default function App() {
   const [consent, setConsent] = useState(false);
   const [tab, setTab] = useState("Home");
   const [amount, setAmount] = useState("10.00");
+  const [recipient, setRecipient] = useState("Amara Njeri");
   const [payment, setPayment] = useState<DemoPayment | null>(null);
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentMsg, setPaymentMsg] = useState("");
   const [cardFrozen, setCardFrozen] = useState(false);
   const checkedFor = useRef<string | null>(null);
+
+  async function loadAccount(token: string) {
+    const res = await fetch(apiUrl("/api/account"), {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const body: unknown = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(errorMessage(body, `Account load failed (HTTP ${res.status})`));
+    setAccount(body as DemoAccount);
+  }
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -110,7 +123,10 @@ export default function App() {
       });
       const body: unknown = await res.json().catch(() => null);
       if (!res.ok) throw new Error(errorMessage(body, `Device check failed (HTTP ${res.status})`));
-      setCheck(body as Check);
+      const result = body as Check;
+      setCheck(result);
+      if (result.trusted && !result.step_up) await loadAccount(token);
+      else setAccount(null);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
     } finally {
@@ -140,6 +156,7 @@ export default function App() {
     await supabase.auth.signOut();
     checkedFor.current = null;
     setCheck(null);
+    setAccount(null);
     setOtpCode("");
     setOtpMsg("");
   }
@@ -182,6 +199,7 @@ export default function App() {
       const body: unknown = await res.json().catch(() => null);
       if (!res.ok) throw new Error(errorMessage(body, `Confirmation failed (HTTP ${res.status})`));
       setCheck(body as Check);
+      await loadAccount(token);
       setOtpCode("");
       setOtpMsg("Device verified and trusted.");
     } catch (e) {
@@ -207,11 +225,12 @@ export default function App() {
       if (!eventId) throw new Error("Keverd did not return a collection event.");
       const res = await fetch(apiUrl("/api/demo-payment"), {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session!.access_token}` },
-        body: JSON.stringify({ eventId, amountCents: cents }),
+        body: JSON.stringify({ eventId, amountCents: cents, recipient }),
       });
       const body: unknown = await res.json().catch(() => null);
       if (!res.ok) throw new Error(errorMessage(body, `Payment failed (HTTP ${res.status})`));
       setPayment(body as DemoPayment);
+      await loadAccount(session!.access_token);
     } catch (e) { setPaymentMsg(e instanceof Error ? e.message : String(e)); }
     finally { setPaymentBusy(false); }
   }
@@ -251,16 +270,17 @@ export default function App() {
             <div className="welcome"><div><small>KEVERD TRUST BANKING</small><h1>{tab === "Home" ? `Good ${new Date().getHours() < 12 ? "morning" : "afternoon"}, ${session.user.email?.split("@")[0] ?? "there"}` : tab}</h1>
               <p>Secure banking, built around device trust.</p></div><span className="shield">✦</span></div>
             {tab === "Home" && <>
-            <div className="balance"><span>DEMO ACCOUNT BALANCE</span><strong>$12,480.00</strong><small>Illustrative balance · no real funds</small></div>
+            <div className="balance"><span>DEMO ACCOUNT · {account ? `•• ${account.account_number.slice(-4)}` : "OPENING"}</span><strong>{account ? new Intl.NumberFormat("en-US", { style: "currency", currency: account.currency }).format(account.balance_cents / 100) : "Loading…"}</strong><small>Simulated available balance · no real funds</small></div>
+            {account && <div className="card"><h2>Recent transfers</h2>{account.transactions.length ? account.transactions.slice(0, 4).map((item) => <p className="m" key={item.reference}>To {item.recipient} · −{new Intl.NumberFormat("en-US", { style: "currency", currency: account.currency }).format(item.amount_cents / 100)} · {when(item.created_at)}</p>) : <p className="m">No transfers yet. Your demo account starts with a simulated balance.</p>}</div>}
             <div className="quick-actions"><button onClick={() => setTab("Payments")}>↗<span>Send money</span></button><button onClick={() => setTab("Cards")}>▣<span>My cards</span></button><button onClick={() => { setTab("Profile"); }}>⌘<span>Security</span></button></div>
             </>}
             {tab === "Payments" && <div className="card">
               <h2>Send money</h2><p className="m">Simulation only. Sending requires a fresh Keverd check.</p>
-              <label>Recipient</label><select><option>Amara Njeri · •• 4821</option><option>David Otieno · •• 1904</option><option>Wanjiku Mwangi · •• 7310</option></select>
+              <label>Recipient</label><select value={recipient} onChange={(e) => setRecipient(e.target.value)}><option value="Amara Njeri">Amara Njeri · •• 4821</option><option value="David Otieno">David Otieno · •• 1904</option><option value="Wanjiku Mwangi">Wanjiku Mwangi · •• 7310</option></select>
               <label>Amount (USD)</label><div className="amount"><span>$</span><input aria-label="Amount in dollars" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
               <button disabled={!authorized || paymentBusy} onClick={() => void sendPayment()}>{paymentBusy ? "Verifying payment…" : "Continue securely"}</button>
               {!authorized && <p className="m">Complete device verification to unlock demo payments.</p>}
-              {payment && <p className="success">Demo payment complete · ${ (payment.amount_cents / 100).toFixed(2) } · Ref {payment.reference}</p>}
+              {payment && <p className="success">Demo transfer to {payment.recipient} complete · ${ (payment.amount_cents / 100).toFixed(2) } · Ref {payment.reference}</p>}
               {paymentMsg && <p className="err">{paymentMsg}</p>}
             </div>}
             {tab === "Cards" && <div className="card"><h2>Your cards</h2><div className={`bank-card ${cardFrozen ? "frozen" : ""}`}><small>KEVERD · DEBIT</small><b>••••  ••••  ••••  4821</b><span>{session.user.email?.split("@")[0]?.toUpperCase()} <i>VISA</i></span></div>

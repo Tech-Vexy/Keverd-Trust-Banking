@@ -50,6 +50,7 @@ export class FakeRepository {
     this.logins = [];
     this.payments = [];
     this.states = new Map();
+    this.accounts = new Map();
     this.locks = new Map();
     this.nextLoginId = 1;
     this.failNext = null;
@@ -58,6 +59,31 @@ export class FakeRepository {
   state(userId) {
     if (!this.states.has(userId)) this.states.set(userId, { devices: new Map() });
     return this.states.get(userId);
+  }
+
+  async getDemoAccount(userId) {
+    this.maybeFail();
+    if (!this.accounts.has(userId)) {
+      this.accounts.set(userId, {
+        account_number: `4080${String(this.accounts.size + 10_000_000).padStart(8, "0")}`,
+        currency: "USD",
+        balance_cents: 1_248_000,
+        opened_at: iso(this.clock),
+      });
+    }
+    const account = this.accounts.get(userId);
+    const transactions = this.payments
+      .filter((payment) => payment.user_id === userId && payment.status === "succeeded")
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id)
+      .slice(0, 10)
+      .map((payment) => ({
+        reference: payment.reference,
+        recipient: payment.recipient,
+        amount_cents: payment.amount_cents,
+        status: payment.status,
+        created_at: payment.created_at,
+      }));
+    return { ...account, transactions };
   }
 
   async exclusive(userId, operation) {
@@ -262,24 +288,38 @@ export class FakeRepository {
       this.consume(args, "payment");
       const device = this.state(args.userId).devices.get(args.deviceId);
       const allowed = device?.trust_status === "trusted" && args.action === "allow";
+      const account = this.accounts.get(args.userId);
+      const funded = account ? account.balance_cents >= args.amountCents : 1_248_000 >= args.amountCents;
+      const succeeded = allowed && funded;
       const payment = {
         id: this.payments.length + 1,
         user_id: args.userId,
         event_id: args.eventId.toLowerCase(),
         device_id: args.deviceId,
         amount_cents: args.amountCents,
-        reference: allowed ? randomUUID() : null,
-        status: allowed ? "succeeded" : "denied",
+        reference: succeeded ? randomUUID() : null,
+        recipient: args.recipient || "Amara Njeri",
+        status: succeeded ? "succeeded" : "denied",
         action: args.action,
         reasons: structuredClone(args.reasons),
         created_at: iso(this.clock),
       };
       this.payments.push(payment);
-      if (!allowed) return { ok: false };
+      if (!succeeded) return { ok: false, ...(allowed && !funded ? { reason: "INSUFFICIENT_FUNDS", balance_cents: account?.balance_cents ?? 1_248_000 } : {}) };
+      const savedAccount = account || {
+        account_number: "408010000000",
+        currency: "USD",
+        balance_cents: 1_248_000,
+        opened_at: iso(this.clock),
+      };
+      savedAccount.balance_cents -= args.amountCents;
+      this.accounts.set(args.userId, savedAccount);
       return {
         ok: true,
         reference: payment.reference,
         amount_cents: payment.amount_cents,
+        recipient: payment.recipient,
+        balance_cents: savedAccount.balance_cents,
         device_id: payment.device_id,
         created_at: payment.created_at,
       };

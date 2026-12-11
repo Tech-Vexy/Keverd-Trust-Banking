@@ -129,7 +129,7 @@ export function createApp({
       if (requestOrigin === allowedOrigin) {
         res.set("Access-Control-Allow-Origin", allowedOrigin);
         res.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
-        res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+        res.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
         res.set("Access-Control-Max-Age", "600");
         if (req.method === "OPTIONS") return res.sendStatus(204);
       }
@@ -179,6 +179,10 @@ export function createApp({
     key: (req) => `payment:${req.user.id}`,
   });
 
+  app.get("/api/account", requireUser, userLimiter, asyncRoute(async (req, res) => {
+    res.json(await banking.getDemoAccount(req.user.id));
+  }));
+
   app.post("/api/device-check", requireUser, userLimiter, asyncRoute(async (req, res) => {
     const body = bodyObject(req);
     const kind = body.kind === undefined ? "login" : body.kind;
@@ -210,10 +214,15 @@ export function createApp({
     if (!Number.isInteger(body.amountCents) || body.amountCents < 100 || body.amountCents > 10000) {
       throw new HttpError(400, "INVALID_AMOUNT", "amountCents must be an integer from 100 to 10000");
     }
+    const recipient = body.recipient === undefined ? "Amara Njeri" : body.recipient;
+    if (typeof recipient !== "string" || !recipient.trim() || recipient.trim().length > 100) {
+      throw new HttpError(400, "INVALID_RECIPIENT", "recipient must be a name up to 100 characters");
+    }
     const result = await banking.demoPayment({
       userId: req.user.id,
       eventId: eventIdFrom(body),
       amountCents: body.amountCents,
+      recipient: recipient.trim(),
       requestIp: req.ip,
     });
     res.json(result);

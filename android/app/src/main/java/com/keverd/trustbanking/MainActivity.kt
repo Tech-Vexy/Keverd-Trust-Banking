@@ -80,6 +80,7 @@ private class BankingState(private val scope: CoroutineScope) {
     // A token may exist for OTP while the device is not authorized. The check gates the dashboard.
     var token by mutableStateOf<String?>(null)
     var check by mutableStateOf<Check?>(null)
+    var account by mutableStateOf<DemoAccount?>(null)
 
     var otpCode by mutableStateOf("")
     var otpBusy by mutableStateOf(false)
@@ -176,6 +177,7 @@ private class BankingState(private val scope: CoroutineScope) {
         otpNotice = ""
         val eventId = collectLoginEvent()
         check = Api.deviceCheck(jwt, eventId, kind)
+        account = if (check?.trusted == true && check?.stepUp == false) Api.demoAccount(jwt) else null
     }
 
     fun authenticate() {
@@ -213,6 +215,7 @@ private class BankingState(private val scope: CoroutineScope) {
             val confirmed = Api.confirmDevice(challengeId, newJwt)
             token = newJwt
             check = confirmed
+            account = if (confirmed.trusted && !confirmed.stepUp) Api.demoAccount(newJwt) else null
             payment = null
             paymentError = ""
             if (confirmed.trusted && !confirmed.stepUp) {
@@ -250,7 +253,8 @@ private class BankingState(private val scope: CoroutineScope) {
         runPayment {
             val jwt = token ?: throw IllegalStateException("Sign in again before making a payment.")
             val eventId = collectLoginEvent()
-            payment = Api.demoPayment(jwt, eventId, cents)
+            payment = Api.demoPayment(jwt, eventId, cents, selectedRecipient)
+            account = Api.demoAccount(jwt)
         }
     }
 
@@ -278,6 +282,7 @@ private class BankingState(private val scope: CoroutineScope) {
         val jwt = token
         token = null
         check = null
+        account = null
         destination = Destination.WELCOME
         authOpen = false
         evidenceOpen = false
@@ -341,7 +346,8 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
     else -> "Good evening"
 }
 
-private fun formatAmount(cents: Int): String = "\$${cents / 100}.${(cents % 100).toString().padStart(2, '0')}"
+private fun formatAmount(cents: Int): String = formatAmount(cents.toLong())
+private fun formatAmount(cents: Long): String = "\$${cents / 100}.${(cents % 100).toString().padStart(2, '0')}"
 private fun formatTimestamp(value: String): String = value.takeIf { it.isNotBlank() }?.take(19)?.replace('T', ' ') ?: "Unavailable"
 private fun shortDevice(value: String): String = if (value.length > 16) "${value.take(16)}…" else value.ifBlank { "Unavailable" }
 private fun humanize(value: String): String = value.ifBlank { "unknown" }.replace('_', ' ')
@@ -570,7 +576,7 @@ private fun EyeIcon(hidden: Boolean) {
 }
 
 @Composable
-private fun BalanceCard(title: String, ending: String, balance: Int, visible: Boolean, onToggle: () -> Unit) {
+private fun BalanceCard(title: String, ending: String, balance: Long, visible: Boolean, onToggle: () -> Unit) {
     Column(Modifier.width(318.dp).clip(RoundedCornerShape(24.dp)).background(Midnight)) {
         Column(Modifier.fillMaxWidth().height(142.dp).padding(20.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -703,15 +709,14 @@ private fun HomeScreen(state: BankingState) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("${greeting()}, ${customerName(state.email)}", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Demo account · ending 4821", color = Muted, fontSize = 12.sp)
+                        Text("Demo account · ending ${state.account?.accountNumber?.takeLast(4) ?: "…"}", color = Muted, fontSize = 12.sp)
                     }
                     Surface(shape = CircleShape, color = Color.White, modifier = Modifier.size(42.dp).clickable { state.evidenceOpen = true }) {
                         Box(contentAlignment = Alignment.Center) { KeverdMark(Modifier.size(27.dp)) }
                     }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BalanceCard("Available Balance", "4821", 864250, state.balanceVisible) { state.balanceVisible = !state.balanceVisible }
-                    BalanceCard("Savings Balance", "1937", 325000, state.balanceVisible) { state.balanceVisible = !state.balanceVisible }
+                    BalanceCard("Available Balance", state.account?.accountNumber?.takeLast(4) ?: "…", state.account?.balanceCents ?: 0L, state.balanceVisible) { state.balanceVisible = !state.balanceVisible }
                 }
                 PagerDots()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -725,12 +730,16 @@ private fun HomeScreen(state: BankingState) {
                 if (state.infoMessage.isNotEmpty()) Text(state.infoMessage, color = Emerald, fontSize = 13.sp)
                 Text("Recent transactions", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                 WhiteCard {
-                    Text("Illustrative demo activity", color = Muted, fontSize = 11.sp)
-                    TransactionRow("Grocery Mart", "Today · Card purchase", "-\$42.80", "G", Color(0xFFFFE4E6))
-                    HorizontalDivider(color = Color(0xFFECEAF0))
-                    TransactionRow("Salary", "Yesterday · Demo deposit", "+\$2,850.00", "S", Color(0xFFDDF5EC))
-                    HorizontalDivider(color = Color(0xFFECEAF0))
-                    TransactionRow("Metro Transit", "Mon · Transport", "-\$3.25", "M", Color(0xFFFFE4E6))
+                    Text("Simulated transfers · no real funds", color = Muted, fontSize = 11.sp)
+                    val transfers = state.account?.transactions.orEmpty()
+                    if (transfers.isEmpty()) {
+                        Text("No transfers yet. Your demo account starts with a simulated balance.", color = Muted, fontSize = 13.sp)
+                    } else {
+                        transfers.forEachIndexed { index, transfer ->
+                            if (index > 0) HorizontalDivider(color = Color(0xFFECEAF0))
+                            TransactionRow("To ${transfer.recipient}", formatTimestamp(transfer.createdAt), "-${formatAmount(transfer.amountCents)}", transfer.recipient.firstOrNull()?.uppercase() ?: "T", Color(0xFFFFE4E6))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(4.dp))
             }

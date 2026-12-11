@@ -39,7 +39,8 @@ match `devEngines`, npm only warns; installation still proceeds.
 
 ## Scope
 
-This remains a demo client. Balances, recipient data, and card controls are
-illustrative; only device checks and demo-payment authorization are backed by the
-Node API. Supabase manages browser authentication and stores the session in
-browser storage.
+This remains a demo client. Supabase provisions a separate simulated account per
+signup. The Node API serves its balance and recent transfers, and atomically debits
+the demo balance only after a fresh Keverd check from a trusted device. No funds
+move outside the demo database. Card controls remain illustrative. Supabase
+manages browser authentication and stores the session in browser storage.
