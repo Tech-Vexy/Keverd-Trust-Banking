@@ -1,4 +1,6 @@
 import "dotenv/config";
+// Vercel detects the Express framework from a direct import in the project entrypoint.
+import express from "express";
 import { Keverd } from "@keverdjs/node";
 import { createApp } from "./api/app.js";
 import { createSupabaseAuth } from "./api/auth.js";
@@ -32,25 +34,30 @@ export const app = createApp({
   otpMaxAgeSeconds,
 });
 
-const server = app.listen(port, () => console.log(`Keverd Trust Banking API on :${port}`));
+export default app;
 
-let shuttingDown = false;
-function shutdown(signal) {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  console.log(`${signal} received; draining in-flight requests`);
-  const forceExit = setTimeout(() => {
-    console.error("Shutdown timed out after 10s; forcing exit");
-    process.exit(1);
-  }, 10_000);
-  forceExit.unref();
-  server.close((error) => {
-    clearTimeout(forceExit);
-    if (error) {
-      console.error("HTTP server failed to close cleanly", error);
-      process.exitCode = 1;
-    }
-  });
+// Vercel invokes the exported app as a function; local development uses the port listener.
+if (process.env.VERCEL !== "1") {
+  const server = app.listen(port, () => console.log(`Keverd Trust Banking API on :${port}`));
+
+  let shuttingDown = false;
+  function shutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`${signal} received; draining in-flight requests`);
+    const forceExit = setTimeout(() => {
+      console.error("Shutdown timed out after 10s; forcing exit");
+      process.exit(1);
+    }, 10_000);
+    forceExit.unref();
+    server.close((error) => {
+      clearTimeout(forceExit);
+      if (error) {
+        console.error("HTTP server failed to close cleanly", error);
+        process.exitCode = 1;
+      }
+    });
+  }
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
