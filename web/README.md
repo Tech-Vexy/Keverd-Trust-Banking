@@ -16,7 +16,8 @@ npm run dev
 
 The dev server proxies `/api` to the Node API. The target defaults to
 `http://localhost:8080`; override it with `VITE_API_PROXY_TARGET` if the API uses a
-different port. Start the API from the repository root first (`npm run dev` there).
+different port. In another terminal, start the API from the sibling `backend/`
+directory with `cd ../backend && npm run dev`.
 For deployment, route `/api` through a same-origin reverse proxy, or set
 `VITE_API_BASE_URL` and configure the Node server's `WEB_ORIGIN` to the exact web
 origin for CORS.

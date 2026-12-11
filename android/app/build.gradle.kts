@@ -12,6 +12,12 @@ val props = Properties().apply {
 }
 fun p(key: String) = props.getProperty(key, "")
 fun supabasePublishableKey() = p("SUPABASE_PUBLISHABLE_KEY").ifBlank { p("SUPABASE_ANON_KEY") }
+val supportedAbis = listOf("arm64-v8a", "armeabi-v7a")
+val requestedAbi = providers.gradleProperty("targetAbi").orNull
+val targetAbis = if (requestedAbi == null) supportedAbis else listOf(requestedAbi)
+require(targetAbis.all { it in supportedAbis }) {
+    "targetAbi must be one of: ${supportedAbis.joinToString()}; received ${targetAbis.joinToString()}"
+}
 
 // The published 1.0.0 AAR contains an empty classes.jar. Compile the official
 // sources artifact instead until Keverd publishes a working binary AAR.
@@ -44,6 +50,14 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"${p("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${supabasePublishableKey()}\"")
         buildConfigField("String", "API_BASE_URL", "\"${p("API_BASE_URL")}\"")
+    }
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include(*targetAbis.toTypedArray())
+            isUniversalApk = false
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
     sourceSets.getByName("main").java.srcDir(keverdSourcesDir)

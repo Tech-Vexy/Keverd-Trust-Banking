@@ -62,10 +62,11 @@ The server verifies the **collection event UUID** with `@keverdjs/node`. It does
 |---|---|
 | `android/` | Native Android app, Kotlin + Jetpack Compose, minimum API 24 |
 | `web/` | Responsive browser client, React + TypeScript |
-| `server.js` | Node.js production entry point |
-| `api/` | Express app, verification, validation, and trust services |
+| `backend/` | Independent Node.js API project for local development and Vercel deployment |
+| `backend/server.js` | Express production entry point |
+| `backend/api/` | Express app, verification, validation, and trust services |
+| `backend/test/` | Deterministic Node API and trust-flow tests |
 | `supabase/schema.sql` | Tables, RLS policies, and transactional Postgres functions |
-| `test/` | Deterministic Node API and trust-flow tests |
 
 ## Setup
 
@@ -91,6 +92,7 @@ With a new secret configured, `@supabase/server` verifies Bearer JWTs against th
 ### 3. Node API
 
 ```bash
+cd backend
 cp .env.example .env
 # Fill in SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_JWKS_URL, and KEVERD_SECRET_KEY
 npm ci
@@ -127,7 +129,9 @@ npm ci
 npm run dev
 ```
 
-The web development server proxies `/api` to the same Node.js backend at `http://localhost:8080` by default. Set `VITE_API_PROXY_TARGET` when the local API listens elsewhere. For a deployed web client, either route `/api` through a same-origin reverse proxy or set `VITE_API_BASE_URL` to the Node API origin and configure the server's `WEB_ORIGIN` to the exact web origin. Both clients call the same `/api/device-check`, `/api/device-check/confirm`, and `/api/demo-payment` endpoints. Supabase handles client authentication for both platforms, while device decisions and demo-payment authorization go through Node. Only public Supabase and Keverd keys belong in the web build.
+The web development server proxies `/api` to the Node.js backend at `http://localhost:8080` by default. Start the API from `backend/` first. Set `VITE_API_PROXY_TARGET` when the local API listens elsewhere. For deployment, configure Vercel with `backend/` as the API project's root directory and `web/` as the web project's root directory. For a deployed web client, either route `/api` through a same-origin reverse proxy or set `VITE_API_BASE_URL` to the Node API origin and configure the backend's `WEB_ORIGIN` to the exact web origin. Both clients call the same `/api/device-check`, `/api/device-check/confirm`, and `/api/demo-payment` endpoints. Supabase handles client authentication for both platforms, while device decisions and demo-payment authorization go through Node. Only public Supabase and Keverd keys belong in the web build.
+
+Build the backend container from the repository root with `docker build -f backend/Dockerfile backend`.
 
 The standard Gradle 8.13 wrapper is included (with its JAR verified against Gradle's official checksum). From `android/`, use `./gradlew assembleDebug` on macOS/Linux or `gradlew.bat assembleDebug` on Windows when a JDK and Android SDK are configured.
 

@@ -1,0 +1,83 @@
+name: Android APKs
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }} APK
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            label: arm64
+          - abi: armeabi-v7a
+            label: armv7l
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android CLI
+        run: |
+          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Android SDK packages
+        run: android --sdk="$ANDROID_HOME" sdk install platforms/android-36 build-tools/36.0.0
+
+      - name: Configure app properties
+        env:
+          KEVERD_PUBLIC_KEY: ${{ secrets.KEVERD_PUBLIC_KEY }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test -n "$KEVERD_PUBLIC_KEY" || { echo '::error::Set the KEVERD_PUBLIC_KEY repository secret.'; exit 1; }
+          test -n "$API_BASE_URL" || { echo '::error::Set the API_BASE_URL repository secret.'; exit 1; }
+          test -n "$SUPABASE_URL" || { echo '::error::Set the SUPABASE_URL repository variable.'; exit 1; }
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo '::error::Set the SUPABASE_PUBLISHABLE_KEY repository variable.'; exit 1; }
+          {
+            printf 'sdk.dir=%s\n' "$ANDROID_HOME"
+            printf 'KEVERD_PUBLIC_KEY=%s\n' "$KEVERD_PUBLIC_KEY"
+            printf 'API_BASE_URL=%s\n' "$API_BASE_URL"
+            printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL"
+            printf 'SUPABASE_PUBLISHABLE_KEY=%s\n' "$SUPABASE_PUBLISHABLE_KEY"
+          } > local.properties
+
+      - name: Build ABI-specific release APK
+        run: ./gradlew --no-daemon :app:assembleRelease -PtargetAbi=${{ matrix.abi }}
+
+      - name: Name APK by architecture
+        env:
+          APK_LABEL: ${{ matrix.label }}
+        run: |
+          mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk')
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one split APK, found ${#apks[@]}"
+            exit 1
+          fi
+          mkdir -p artifacts
+          cp "${apks[0]}" "artifacts/Keverd-Trust-Banking-${APK_LABEL}.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Keverd-Trust-Banking-${{ matrix.label }}-apk
+          path: android/artifacts/Keverd-Trust-Banking-${{ matrix.label }}.apk
+          if-no-files-found: error
