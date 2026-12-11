@@ -61,6 +61,7 @@ The server verifies the **collection event UUID** with `@keverdjs/node`. It does
 | Path | Purpose |
 |---|---|
 | `android/` | Native Android app, Kotlin + Jetpack Compose, minimum API 24 |
+| `web/` | Responsive browser client, React + TypeScript |
 | `server.js` | Node.js production entry point |
 | `api/` | Express app, verification, validation, and trust services |
 | `supabase/schema.sql` | Tables, RLS policies, and transactional Postgres functions |
@@ -115,6 +116,18 @@ API_BASE_URL=http://10.0.2.2:8080
 - `10.0.2.2` lets the Android emulator reach Node on the host machine. The included network exception is scoped to that emulator address; use HTTPS in production.
 - On a physical phone, use the machine's LAN address for local development or a deployed HTTPS API URL, and adjust local network configuration accordingly.
 - Open `android/` in Android Studio, sync, and run on an emulator or phone.
+
+### 5. Web
+
+```bash
+cd web
+cp .env.example .env
+# Set VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, and VITE_KEVERD_API_KEY
+npm ci
+npm run dev
+```
+
+The web development server proxies `/api` to the same Node.js backend at `http://localhost:8080` by default. Set `VITE_API_PROXY_TARGET` when the local API listens elsewhere. For a deployed web client, either route `/api` through a same-origin reverse proxy or set `VITE_API_BASE_URL` to the Node API origin and configure the server's `WEB_ORIGIN` to the exact web origin. Both clients call the same `/api/device-check`, `/api/device-check/confirm`, and `/api/demo-payment` endpoints. Supabase handles client authentication for both platforms, while device decisions and demo-payment authorization go through Node. Only public Supabase and Keverd keys belong in the web build.
 
 The standard Gradle 8.13 wrapper is included (with its JAR verified against Gradle's official checksum). From `android/`, use `./gradlew assembleDebug` on macOS/Linux or `gradlew.bat assembleDebug` on Windows when a JDK and Android SDK are configured.
 

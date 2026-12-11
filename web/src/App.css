@@ -1,19 +1,24 @@
-header { background: var(--navy); color: #fff; padding: 18px 20px; font-weight: 700; font-size: 20px;
-  display: flex; justify-content: space-between; align-items: center; }
-header span { color: var(--teal); }
-header button { width: auto; padding: 6px 12px; margin: 0; font-size: 13px; background: transparent; color: #fff; border: 1px solid #fff5; }
-main { max-width: 440px; margin: 0 auto; padding: 18px; }
-.card { background: #fff; border-radius: 14px; padding: 18px; margin-bottom: 14px; box-shadow: 0 2px 10px #0001; }
-input, button { width: 100%; padding: 13px; margin: 6px 0; border-radius: 10px; font-size: 16px; border: 1px solid #cbd5e1; }
-button { background: var(--teal); border: 0; font-weight: 700; color: var(--navy); cursor: pointer; }
-button:disabled { opacity: 0.5; }
-button.link { background: none; font-weight: 500; font-size: 14px; text-decoration: underline; }
-.badge { display: inline-block; padding: 6px 12px; border-radius: 99px; font-weight: 700; }
-.returning { background: #d1fae5; color: #065f46; }
-.new_device { background: #fef3c7; color: #92400e; }
-.first_login { background: #dbeafe; color: #1e40af; }
-code { word-break: break-all; font-size: 12px; }
-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-td, th { padding: 6px 4px; border-bottom: 1px solid #e5e7eb; text-align: left; }
-.m { font-size: 12px; color: #64748b; }
-.err { color: #b91c1c; }
+header { background: #073c34; color: #fff; padding: 17px max(22px, calc((100% - 1120px)/2)); font-weight: 700; font-size: 19px; display:flex; justify-content:space-between; align-items:center; }
+header span { color:#d8b26a; } header button { width:auto; margin:0; padding:9px 16px; font-size:13px; background:transparent; color:#fff; border:1px solid #ffffff66; }
+main { max-width:1120px; margin:0 auto; padding:26px 24px 50px; }
+.card { background:#fff; border:1px solid #e9e8ee; border-radius:18px; padding:24px; margin-bottom:18px; box-shadow:0 5px 20px #2926530b; }
+.auth-card { max-width:460px; margin:7vh auto 18px; }
+.card h2 { color:#28243f; margin:0 0 12px; font-size:20px; }
+input,select,button { font:inherit; } input:not([type=checkbox]),select { width:100%; padding:13px 14px; margin:7px 0 13px; border-radius:10px; border:1px solid #dedde5; background:white; color:#28243f; }
+button { width:100%; padding:13px 16px; margin:6px 0; border-radius:10px; border:0; background:#08735f; color:#fff; font-weight:700; cursor:pointer; transition:background .15s,transform .15s; }
+button:hover:not(:disabled) { background:#065b4d; transform:translateY(-1px); } button:disabled { opacity:.52; cursor:not-allowed; }
+button.secondary { background:#f2f1f6; color:#28243f; } button.secondary:hover:not(:disabled) { background:#e8e6ef; }
+button.link { background:none; color:#08735f; font-weight:500; font-size:14px; text-decoration:underline; }
+.consent { display:flex; gap:10px; align-items:flex-start; color:#5c5969; font-size:14px; margin:8px 0 15px; } .consent input { margin:3px 0 0; accent-color:#08735f; }
+.tabs { display:flex; gap:8px; padding:6px; background:#fff; border:1px solid #ecebf0; border-radius:14px; margin-bottom:22px; } .tabs button { width:auto; flex:1; margin:0; padding:10px; background:transparent; color:#777485; } .tabs button.active { background:#073c34; color:#fff; }
+.welcome { display:flex; align-items:center; justify-content:space-between; margin:8px 0 22px; color:#28243f; } .welcome small,.section-title small { color:#8c8998; font-weight:700; letter-spacing:.1em; font-size:10px; } .welcome h1 { font-size:27px; margin:6px 0; } .welcome p { color:#777485; margin:0; } .shield { width:50px;height:50px;display:grid;place-items:center;border-radius:16px;background:#e8f4ef;color:#08735f;font-size:25px; }
+.balance { background:linear-gradient(120deg,#073c34,#155d4e); color:white; padding:28px 32px; border-radius:20px; display:flex; flex-direction:column; gap:8px; box-shadow:0 12px 30px #073c3426; } .balance span,.balance small { color:#c1d9d0; font-size:11px; letter-spacing:.08em; } .balance strong { font-size:36px; }
+.quick-actions { display:flex; gap:14px; margin:18px 0; } .quick-actions button { display:flex; align-items:center; gap:14px; background:white; border:1px solid #e9e8ee; color:#08735f; padding:18px; text-align:left; } .quick-actions span { color:#28243f; font-size:14px; }
+.bank-card { min-height:180px; border-radius:16px; padding:24px; margin:14px 0; color:white; background:linear-gradient(135deg,#292653,#454078); display:flex; flex-direction:column; justify-content:space-between; } .bank-card b { font-size:20px; letter-spacing:.1em; } .bank-card span { display:flex; justify-content:space-between; font-size:12px; } .bank-card i { font-style:normal; color:#d8b26a; font-weight:800; }
+.bank-card.frozen { filter:grayscale(1); opacity:.65; }
+.amount { display:flex; align-items:center; border:1px solid #dedde5; border-radius:10px; padding-left:14px; } .amount input:not([type=checkbox]) { border:0; margin:0; font-size:20px; }
+.section-title { display:flex; justify-content:space-between; align-items:center; } .section-title h2 { margin:3px 0 12px; } .status-dot { width:10px;height:10px;border-radius:50%; } .status-dot.good { background:#149879; box-shadow:0 0 0 5px #e1f4ec; } .status-dot.pending { background:#d8b26a; box-shadow:0 0 0 5px #fbf3e3; }
+.badge { display:inline-block; padding:6px 12px; border-radius:99px; font-size:12px; font-weight:700; } .returning { background:#d1fae5;color:#065f46; } .new_device,.verification_required { background:#fef3c7;color:#92400e; } .first_login { background:#dbeafe;color:#1e40af; }
+code { word-break:break-all; font-size:12px; } table { width:100%;border-collapse:collapse;font-size:12px; } td,th { padding:9px 6px;border-bottom:1px solid #e9e8ee;text-align:left; }
+.m { font-size:13px; line-height:1.55; color:#777485; } .err { color:#b42318; } .success { color:#067647; font-size:14px; } .footer-note { text-align:center; }
+@media(max-width:640px) { main { padding:16px 14px 35px; } .card { padding:19px; } header { padding:15px; } .welcome h1 { font-size:22px; } .balance { padding:23px; } .quick-actions { gap:8px; } .quick-actions button { padding:13px 8px; gap:8px; font-size:18px; } .quick-actions span { font-size:12px; } table { font-size:10px; } }

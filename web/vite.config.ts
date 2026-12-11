@@ -27,6 +27,11 @@ export default defineConfig({
       },
     ],
   },
-  server: { proxy: { "/api": "http://localhost:8000" } },
+  // Keep this in step with PORT in the root .env (the API defaults to 8080).
+  server: {
+    proxy: {
+      "/api": process.env.VITE_API_PROXY_TARGET?.trim() || "http://localhost:8080",
+    },
+  },
   plugins: lazyPlugins(() => [react()]),
 });

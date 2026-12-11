@@ -30,8 +30,8 @@
   "devEngines": {
     "packageManager": {
       "name": "npm",
-      "version": "10.9.9",
-      "onFail": "download"
+      "version": ">=10.9.9",
+      "onFail": "warn"
     }
   }
 }

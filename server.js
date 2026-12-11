@@ -4,7 +4,7 @@ import { createApp } from "./api/app.js";
 import { createSupabaseAuth } from "./api/auth.js";
 import { createPersistenceClient, resolveSupabaseSettings } from "./api/config.js";
 
-const { KEVERD_SECRET_KEY, PORT = "8080", TRUST_PROXY = "false", OTP_MAX_AGE_SECONDS = "600" } = process.env;
+const { KEVERD_SECRET_KEY, PORT = "8080", TRUST_PROXY = "false", OTP_MAX_AGE_SECONDS = "600", WEB_ORIGIN = "" } = process.env;
 if (!KEVERD_SECRET_KEY) throw new Error("Missing env var KEVERD_SECRET_KEY");
 
 const supabaseSettings = resolveSupabaseSettings();
@@ -28,7 +28,29 @@ export const app = createApp({
   supabase,
   auth,
   trustProxy: TRUST_PROXY,
+  webOrigin: WEB_ORIGIN,
   otpMaxAgeSeconds,
 });
 
-app.listen(port, () => console.log(`Keverd Trust Banking API on :${port}`));
+const server = app.listen(port, () => console.log(`Keverd Trust Banking API on :${port}`));
+
+let shuttingDown = false;
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received; draining in-flight requests`);
+  const forceExit = setTimeout(() => {
+    console.error("Shutdown timed out after 10s; forcing exit");
+    process.exit(1);
+  }, 10_000);
+  forceExit.unref();
+  server.close((error) => {
+    clearTimeout(forceExit);
+    if (error) {
+      console.error("HTTP server failed to close cleanly", error);
+      process.exitCode = 1;
+    }
+  });
+}
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));

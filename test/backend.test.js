@@ -58,6 +58,7 @@ async function createHarness(t) {
     repository,
     keverd,
     request,
+    base,
     clock,
     authToken,
     setNow(value) { now = value; },
@@ -369,6 +370,29 @@ test("missing and invalid authentication is rejected on every protected endpoint
     assert.equal(invalid.status, 401);
     assert.equal(invalid.body.code, "INVALID_SESSION");
   }
+  assert.equal(h.keverd.calls.length, 0);
+});
+
+test("health probe is open, uncached, and carries defensive headers", async (t) => {
+  const h = await createHarness(t);
+  const health = await fetch(`${h.base}/healthz`);
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: "ok" });
+  assert.equal(health.headers.get("cache-control"), "no-store");
+  assert.equal(health.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(health.headers.get("x-frame-options"), "DENY");
+  assert.equal(health.headers.get("referrer-policy"), "no-referrer");
+
+  const checked = await check(h);
+  assert.equal(checked.headers.get("cache-control"), "no-store");
+  assert.equal(checked.headers.get("x-content-type-options"), "nosniff");
+});
+
+test("unknown API routes return a JSON 404 instead of an HTML error page", async (t) => {
+  const h = await createHarness(t);
+  const missing = await h.request("/api/does-not-exist", { body: {} });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.body.code, "NOT_FOUND");
   assert.equal(h.keverd.calls.length, 0);
 });
 

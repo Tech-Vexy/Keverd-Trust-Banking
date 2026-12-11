@@ -1,32 +1,44 @@
-# React + TypeScript + Vite
+# Keverd Trust Banking — browser demo
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+An optional React + TypeScript companion to the Android app. It exercises the same
+Node API and Supabase-backed trust flow. It includes the Android app's home,
+payments, cards, and profile areas, plus device recognition, email-OTP step-up,
+and the protected demo-payment flow. No money moves.
 
-Currently, two official plugins are available:
+## Setup
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+cp .env.example .env
+# Fill in VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, and VITE_KEVERD_API_KEY.
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The dev server proxies `/api` to the Node API. The target defaults to
+`http://localhost:8080`; override it with `VITE_API_PROXY_TARGET` if the API uses a
+different port. Start the API from the repository root first (`npm run dev` there).
+For deployment, route `/api` through a same-origin reverse proxy, or set
+`VITE_API_BASE_URL` and configure the Node server's `WEB_ORIGIN` to the exact web
+origin for CORS.
+
+Use the public `sb_publishable_…` Supabase key and the `kv_pk_…` Keverd public key
+only. Secret keys (`sb_secret_…`, `kv_sk_…`) belong on the Node server and must never
+appear in this app or in `.env` files that ship to the browser.
+
+## Scripts
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Vite dev server with the `/api` proxy |
+| `npm run build` | Type-check and production build |
+| `npm run lint` | Oxlint checks |
+
+The project uses the Vite+ (`vite-plus`) toolchain. If your npm version does not
+match `devEngines`, npm only warns; installation still proceeds.
+
+## Scope
+
+This remains a demo client. Balances, recipient data, and card controls are
+illustrative; only device checks and demo-payment authorization are backed by the
+Node API. Supabase manages browser authentication and stores the session in
+browser storage.

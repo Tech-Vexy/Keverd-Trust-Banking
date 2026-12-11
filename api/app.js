@@ -101,6 +101,7 @@ export function createApp({
   clock = () => new Date(),
   otpMaxAgeSeconds = 600,
   trustProxy = false,
+  webOrigin = "",
   rateLimit = {},
   logger = console,
 } = {}) {
@@ -110,6 +111,38 @@ export function createApp({
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", parseTrustProxy(trustProxy));
+
+  app.use((req, res, next) => {
+    res.set("X-Content-Type-Options", "nosniff");
+    res.set("X-Frame-Options", "DENY");
+    res.set("Referrer-Policy", "no-referrer");
+    next();
+  });
+
+  // Optional exact-origin CORS for a separately hosted web client. Native Android
+  // and same-origin deployments do not need CORS.
+  app.use((req, res, next) => {
+    const allowedOrigin = typeof webOrigin === "string" ? webOrigin.trim().replace(/\/$/, "") : "";
+    const requestOrigin = req.headers.origin;
+    if (allowedOrigin && requestOrigin) {
+      res.vary("Origin");
+      if (requestOrigin === allowedOrigin) {
+        res.set("Access-Control-Allow-Origin", allowedOrigin);
+        res.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+        res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+        res.set("Access-Control-Max-Age", "600");
+        if (req.method === "OPTIONS") return res.sendStatus(204);
+      }
+    }
+    next();
+  });
+
+  // Unauthenticated liveness probe for containers and uptime checks. It sits before
+  // the /api rate limiter so health checks cannot exhaust a client's quota.
+  app.get("/healthz", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json({ status: "ok" });
+  });
 
   const limits = {
     windowMs: rateLimit.windowMs ?? 15 * 60 * 1000,
@@ -125,6 +158,10 @@ export function createApp({
       key: (req) => `ip:${req.ip || req.socket.remoteAddress || "unknown"}`,
     }));
   }
+  app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
   app.use("/api", requireJson);
   app.use(express.json({ limit: "16kb", strict: true, type: ["application/json", "application/*+json"] }));
 
