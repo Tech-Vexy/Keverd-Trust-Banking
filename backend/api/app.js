@@ -179,9 +179,11 @@ export function createApp({
     key: (req) => `payment:${req.user.id}`,
   });
 
-  app.get("/api/account", requireUser, userLimiter, asyncRoute(async (req, res) => {
-    res.json(await banking.getDemoAccount(req.user.id));
-  }));
+  // Account data is returned only by a successful trusted-device check, OTP confirmation,
+  // or payment. A JWT by itself must not bypass the device gate through this legacy route.
+  app.get("/api/account", requireUser, userLimiter, (req, res, next) => {
+    next(new HttpError(403, "DEVICE_CHECK_REQUIRED", "A trusted device check is required"));
+  });
 
   app.post("/api/device-check", requireUser, userLimiter, asyncRoute(async (req, res) => {
     const body = bodyObject(req);

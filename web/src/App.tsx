@@ -30,11 +30,12 @@ type Check = {
   last_seen: string;
   logins: number;
   history?: HistoryRow[];
+  account?: DemoAccount | null;
 };
 
 type DemoTransaction = { reference: string; recipient: string; amount_cents: number; status: string; created_at: string };
 type DemoAccount = { account_number: string; currency: string; balance_cents: number; opened_at: string; transactions: DemoTransaction[] };
-type DemoPayment = { ok: boolean; reference: string; recipient: string; amount_cents: number; balance_cents: number; device_id: string; created_at: string };
+type DemoPayment = { ok: boolean; reference: string; recipient: string; amount_cents: number; balance_cents: number; device_id: string; created_at: string; account?: DemoAccount | null };
 
 const KEVERD_KEY = import.meta.env.VITE_KEVERD_API_KEY as string | undefined;
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").trim().replace(/\/$/, "");
@@ -86,15 +87,6 @@ export default function App() {
   const [cardFrozen, setCardFrozen] = useState(false);
   const checkedFor = useRef<string | null>(null);
 
-  async function loadAccount(token: string) {
-    const res = await fetch(apiUrl("/api/account"), {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const body: unknown = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(errorMessage(body, `Account load failed (HTTP ${res.status})`));
-    setAccount(body as DemoAccount);
-  }
-
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
@@ -109,6 +101,8 @@ export default function App() {
   async function runCheck(token: string) {
     setBusy(true);
     setMsg("");
+    setCheck(null);
+    setAccount(null);
     try {
       const visitor = (await Keverd.getVisitorData()) as {
         event_id?: string;
@@ -125,8 +119,7 @@ export default function App() {
       if (!res.ok) throw new Error(errorMessage(body, `Device check failed (HTTP ${res.status})`));
       const result = body as Check;
       setCheck(result);
-      if (result.trusted && !result.step_up) await loadAccount(token);
-      else setAccount(null);
+      setAccount(result.trusted && !result.step_up ? result.account ?? null : null);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
     } finally {
@@ -198,8 +191,9 @@ export default function App() {
       });
       const body: unknown = await res.json().catch(() => null);
       if (!res.ok) throw new Error(errorMessage(body, `Confirmation failed (HTTP ${res.status})`));
-      setCheck(body as Check);
-      await loadAccount(token);
+      const result = body as Check;
+      setCheck(result);
+      setAccount(result.trusted && !result.step_up ? result.account ?? null : null);
       setOtpCode("");
       setOtpMsg("Device verified and trusted.");
     } catch (e) {
@@ -229,8 +223,9 @@ export default function App() {
       });
       const body: unknown = await res.json().catch(() => null);
       if (!res.ok) throw new Error(errorMessage(body, `Payment failed (HTTP ${res.status})`));
-      setPayment(body as DemoPayment);
-      await loadAccount(session!.access_token);
+      const result = body as DemoPayment;
+      setPayment(result);
+      setAccount(result.account ?? null);
     } catch (e) { setPaymentMsg(e instanceof Error ? e.message : String(e)); }
     finally { setPaymentBusy(false); }
   }

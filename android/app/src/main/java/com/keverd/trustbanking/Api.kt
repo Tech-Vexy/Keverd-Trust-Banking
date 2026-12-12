@@ -35,6 +35,7 @@ data class Check(
     val lastSeen: String,
     val logins: Int,
     val history: List<Row>,
+    val account: DemoAccount?,
 )
 
 data class DemoPayment(
@@ -45,6 +46,7 @@ data class DemoPayment(
     val balanceCents: Long,
     val deviceId: String,
     val createdAt: String,
+    val account: DemoAccount?,
 )
 
 data class DemoTransaction(
@@ -103,6 +105,27 @@ object Api {
     private fun JSONObject.optionalInt(name: String): Int? =
         if (has(name) && !isNull(name)) optInt(name) else null
 
+    private fun parseDemoAccount(r: JSONObject?): DemoAccount? {
+        if (r == null) return null
+        val history = r.optJSONArray("transactions")
+        return DemoAccount(
+            accountNumber = r.optString("account_number"),
+            currency = r.optString("currency", "USD"),
+            balanceCents = r.optLong("balance_cents", 0),
+            openedAt = r.optString("opened_at"),
+            transactions = (0 until (history?.length() ?: 0)).mapNotNull { index ->
+                history?.optJSONObject(index)?.let { row ->
+                    DemoTransaction(
+                        reference = row.optString("reference"),
+                        recipient = row.optString("recipient"),
+                        amountCents = row.optInt("amount_cents", 0),
+                        createdAt = row.optString("created_at"),
+                    )
+                }
+            },
+        )
+    }
+
     private fun parseCheck(r: JSONObject): Check {
         val rawReasons = r.optJSONArray("reasons")
         val rawHistory = r.optJSONArray("history")
@@ -135,6 +158,7 @@ object Api {
                     kind = row?.optString("kind").orEmpty(),
                 )
             },
+            account = parseDemoAccount(r.optJSONObject("account")),
         )
     }
 
@@ -222,39 +246,9 @@ object Api {
                 balanceCents = r.optLong("balance_cents", 0),
                 deviceId = r.optString("device_id"),
                 createdAt = r.optString("created_at"),
+                account = parseDemoAccount(r.optJSONObject("account")),
             )
         }
-
-    suspend fun demoAccount(token: String): DemoAccount = withContext(Dispatchers.IO) {
-        val r = http.newCall(
-            Request.Builder().url(backendUrl("/api/account")).header("Authorization", "Bearer $token").get().build(),
-        ).execute().use { response ->
-            val raw = response.body?.string().orEmpty()
-            val body = try { JSONObject(raw.ifBlank { "{}" }) } catch (_: JSONException) { JSONObject() }
-            if (!response.isSuccessful) {
-                val detail = body.optString("error").ifBlank { "Account request failed (HTTP ${response.code})" }
-                throw IllegalStateException(detail)
-            }
-            body
-        }
-        val history = r.optJSONArray("transactions")
-        DemoAccount(
-            accountNumber = r.optString("account_number"),
-            currency = r.optString("currency", "USD"),
-            balanceCents = r.optLong("balance_cents", 0),
-            openedAt = r.optString("opened_at"),
-            transactions = (0 until (history?.length() ?: 0)).mapNotNull { index ->
-                history?.optJSONObject(index)?.let { row ->
-                    DemoTransaction(
-                        reference = row.optString("reference"),
-                        recipient = row.optString("recipient"),
-                        amountCents = row.optInt("amount_cents", 0),
-                        createdAt = row.optString("created_at"),
-                    )
-                }
-            },
-        )
-    }
 
     /** Best-effort server logout. Local session state must be cleared independently by the caller. */
     suspend fun logout(token: String): Unit = withContext(Dispatchers.IO) {

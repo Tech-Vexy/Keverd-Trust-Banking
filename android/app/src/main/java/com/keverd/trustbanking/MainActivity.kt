@@ -157,6 +157,7 @@ private class BankingState(private val scope: CoroutineScope) {
 
     private suspend fun verifyDevice(jwt: String, kind: String) {
         check = null
+        account = null
         payment = null
         paymentError = ""
         infoMessage = ""
@@ -164,7 +165,7 @@ private class BankingState(private val scope: CoroutineScope) {
         otpNotice = ""
         val eventId = collectEvent()
         check = Api.deviceCheck(jwt, eventId, kind)
-        account = if (check?.trusted == true && check?.stepUp == false) Api.demoAccount(jwt) else null
+        account = check?.account
     }
 
     fun authenticate() {
@@ -202,7 +203,7 @@ private class BankingState(private val scope: CoroutineScope) {
             val confirmed = Api.confirmDevice(challengeId, newJwt)
             token = newJwt
             check = confirmed
-            account = if (confirmed.trusted && !confirmed.stepUp) Api.demoAccount(newJwt) else null
+            account = confirmed.account
             payment = null
             paymentError = ""
             if (confirmed.trusted && !confirmed.stepUp) {
@@ -241,7 +242,7 @@ private class BankingState(private val scope: CoroutineScope) {
             val jwt = token ?: throw IllegalStateException("Sign in again before making a payment.")
             val eventId = collectEvent()
             payment = Api.demoPayment(jwt, eventId, cents, selectedRecipient)
-            account = Api.demoAccount(jwt)
+            account = payment?.account
         }
     }
 
@@ -415,29 +416,6 @@ private fun LogoLockup(onDark: Boolean, compact: Boolean = false) {
 }
 
 @Composable
-private fun FingerprintArt() {
-    Canvas(
-        Modifier.size(82.dp).border(2.dp, MutedGold, CircleShape).background(Midnight, CircleShape).padding(18.dp)
-            .semantics { contentDescription = "Fingerprint artwork only; biometric sign-in is not enabled" },
-    ) {
-        val unit = size.minDimension
-        for (index in 0 until 4) {
-            val inset = unit * (0.04f + index * 0.105f)
-            drawArc(
-                color = MutedGold,
-                startAngle = 195f + index * 12f,
-                sweepAngle = 225f - index * 18f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = Size(unit - inset * 2, unit - inset * 2),
-                style = Stroke(width = 2.2f, cap = StrokeCap.Round),
-            )
-        }
-        drawLine(MutedGold, Offset(unit * 0.48f, unit * 0.42f), Offset(unit * 0.44f, unit * 0.88f), 2.2f, StrokeCap.Round)
-    }
-}
-
-@Composable
 private fun EmeraldButton(text: String, enabled: Boolean, loading: Boolean = false, onClick: () -> Unit) {
     Button(
         onClick = onClick,
@@ -475,11 +453,7 @@ private fun WelcomeScreen(state: BankingState) {
         Text("Trust Banking", color = Color.White.copy(alpha = 0.85f), fontSize = 17.sp)
         Spacer(Modifier.height(78.dp))
         Text("Welcome back", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 32.sp)
-        Spacer(Modifier.height(82.dp))
-        FingerprintArt()
-        Spacer(Modifier.height(8.dp))
-        Text("Fingerprint illustration only", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
-        Spacer(Modifier.height(54.dp))
+        Spacer(Modifier.height(150.dp))
         EmeraldButton("Sign in", enabled = !state.busy) {
             state.msg = ""
             state.authOpen = true

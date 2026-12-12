@@ -116,18 +116,11 @@ test("first allowed login enrolls a trusted device and returns full evidence/his
   assert.equal(h.repository.events.values().next().value.keverd_first_seen, "2020-01-01T00:00:00.000Z");
 });
 
-test("authenticated account endpoint returns an isolated simulated account and rejects anonymous access", async (t) => {
+test("account endpoint rejects access without a verified device check", async (t) => {
   const h = await createHarness(t);
   const account = await h.request("/api/account", { method: "GET" });
-  assert.equal(account.status, 200);
-  assert.match(account.body.account_number, /^4080\d{8}$/);
-  assert.equal(account.body.currency, "USD");
-  assert.equal(account.body.balance_cents, 1_248_000);
-  assert.deepEqual(account.body.transactions, []);
-
-  const other = await h.request("/api/account", { method: "GET", token: "session-b" });
-  assert.equal(other.status, 200);
-  assert.notEqual(other.body.account_number, account.body.account_number);
+  assert.equal(account.status, 403);
+  assert.equal(account.body.code, "DEVICE_CHECK_REQUIRED");
 
   const anonymous = await h.request("/api/account", { method: "GET", token: null });
   assert.equal(anonymous.status, 401);
