@@ -41,11 +41,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.keverd.sdk.Keverd
 import com.keverd.sdk.KeverdError
-import com.keverd.sdk.util.LoginIdentifierHash
-import com.keverd.sdk.verify.AuthMethod
-import com.keverd.sdk.verify.LoginContext
-import com.keverd.sdk.verify.LoginResult
-import com.keverd.sdk.verify.VerifyLoginOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -153,18 +148,10 @@ private class BankingState(private val scope: CoroutineScope) {
         }
     }
 
-    // The real SDK event, identifier hash, result, auth method, and consent are shared by every flow.
-    private suspend fun collectLoginEvent(): String {
+    // Collect the event ID using the same supported flow as the web client.
+    private suspend fun collectEvent(): String {
         Keverd.setConsent(true)
-        val data = Keverd.verifyLogin(
-            VerifyLoginOptions(
-                login = LoginContext(
-                    identifierHash = LoginIdentifierHash.fromIdentifier(email.trim()),
-                    result = LoginResult.SUCCESS,
-                    authMethod = AuthMethod.PASSWORD,
-                ),
-            ),
-        )
+        val data = Keverd.getVisitorData()
         return data.eventId
     }
 
@@ -175,7 +162,7 @@ private class BankingState(private val scope: CoroutineScope) {
         infoMessage = ""
         otpError = ""
         otpNotice = ""
-        val eventId = collectLoginEvent()
+        val eventId = collectEvent()
         check = Api.deviceCheck(jwt, eventId, kind)
         account = if (check?.trusted == true && check?.stepUp == false) Api.demoAccount(jwt) else null
     }
@@ -252,7 +239,7 @@ private class BankingState(private val scope: CoroutineScope) {
         val cents = amountCents
         runPayment {
             val jwt = token ?: throw IllegalStateException("Sign in again before making a payment.")
-            val eventId = collectLoginEvent()
+            val eventId = collectEvent()
             payment = Api.demoPayment(jwt, eventId, cents, selectedRecipient)
             account = Api.demoAccount(jwt)
         }

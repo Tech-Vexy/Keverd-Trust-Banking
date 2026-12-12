@@ -199,3 +199,13 @@ The published `com.keverd:fraud-sdk:1.0.0` AAR currently contains an empty `clas
 - [Quickstart](https://developer.keverd.com/quickstart)
 - [Verify API](https://developer.keverd.com/api-reference/verify)
 - [Node.js guide](https://developer.keverd.com/node-js)
+
+# Android Keverd collection issue
+
+The Android app previously used `Keverd.verifyLogin()` for device collection. On the affected device, the SDK returned:
+
+```text
+Keverd INVALID_REQUEST: Request body must be an encrypted envelope
+```
+
+The web app collects its event ID with `Keverd.getVisitorData()` and then sends that ID to the banking backend for authoritative verification. Android now follows the same documented collection flow. Login-context collection through `verifyLogin()` is optional and is not required for backend device verification. The backend continues to verify the event ID with its server-side secret key.
