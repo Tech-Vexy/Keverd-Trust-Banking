@@ -12,6 +12,10 @@ val props = Properties().apply {
 }
 fun p(key: String) = props.getProperty(key, "")
 fun supabasePublishableKey() = p("SUPABASE_PUBLISHABLE_KEY").ifBlank { p("SUPABASE_ANON_KEY") }
+val releaseStoreFile = p("ANDROID_KEYSTORE_FILE")
+val releaseStorePassword = p("ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = p("ANDROID_KEY_ALIAS")
+val releaseKeyPassword = p("ANDROID_KEY_PASSWORD")
 val supportedAbis = listOf("arm64-v8a", "armeabi-v7a")
 val requestedAbi = providers.gradleProperty("targetAbi").orNull
 val targetAbis = if (requestedAbi == null) supportedAbis else listOf(requestedAbi)
@@ -51,12 +55,27 @@ android {
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${supabasePublishableKey()}\"")
         buildConfigField("String", "API_BASE_URL", "\"${p("API_BASE_URL")}\"")
     }
+    signingConfigs {
+        if (releaseStoreFile.isNotBlank()) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (releaseStoreFile.isNotBlank()) signingConfig = signingConfigs.getByName("release")
+        }
+    }
     splits {
         abi {
             isEnable = true
             reset()
             include(*targetAbis.toTypedArray())
-            isUniversalApk = false
+            isUniversalApk = true
         }
     }
     buildFeatures { compose = true; buildConfig = true }

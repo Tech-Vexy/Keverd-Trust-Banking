@@ -10,16 +10,8 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.label }} APK
+    name: Build universal APK
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - abi: arm64-v8a
-            label: arm64
-          - abi: armeabi-v7a
-            label: armv7l
     defaults:
       run:
         working-directory: android
@@ -60,24 +52,42 @@ jobs:
             printf 'SUPABASE_PUBLISHABLE_KEY=%s\n' "$SUPABASE_PUBLISHABLE_KEY"
           } > local.properties
 
-      - name: Build ABI-specific release APK
-        run: ./gradlew --no-daemon :app:assembleRelease -PtargetAbi=${{ matrix.abi }}
-
-      - name: Name APK by architecture
+      - name: Configure release signing
         env:
-          APK_LABEL: ${{ matrix.label }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk')
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo '::error::Set the ANDROID_KEYSTORE_BASE64 repository secret.'; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo '::error::Set the ANDROID_KEYSTORE_PASSWORD repository secret.'; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo '::error::Set the ANDROID_KEY_ALIAS repository secret.'; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo '::error::Set the ANDROID_KEY_PASSWORD repository secret.'; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > keverd-release.jks
+          {
+            printf 'ANDROID_KEYSTORE_FILE=%s/keverd-release.jks\n' "$GITHUB_WORKSPACE/android"
+            printf 'ANDROID_KEYSTORE_PASSWORD=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'ANDROID_KEY_ALIAS=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'ANDROID_KEY_PASSWORD=%s\n' "$ANDROID_KEY_PASSWORD"
+          } >> local.properties
+
+      - name: Build release APKs
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Select universal APK
+        run: |
+          mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*universal*.apk')
           if [ "${#apks[@]}" -ne 1 ]; then
-            echo "::error::Expected exactly one split APK, found ${#apks[@]}"
+            echo "::error::Expected exactly one universal APK, found ${#apks[@]}"
             exit 1
           fi
           mkdir -p artifacts
-          cp "${apks[0]}" "artifacts/Keverd-Trust-Banking-${APK_LABEL}.apk"
+          cp "${apks[0]}" artifacts/Keverd-Trust-Banking.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose artifacts/Keverd-Trust-Banking.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Keverd-Trust-Banking-${{ matrix.label }}-apk
-          path: android/artifacts/Keverd-Trust-Banking-${{ matrix.label }}.apk
+          name: Keverd-Trust-Banking-universal-apk
+          path: android/artifacts/Keverd-Trust-Banking.apk
           if-no-files-found: error
