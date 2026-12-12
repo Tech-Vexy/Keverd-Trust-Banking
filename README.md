@@ -183,7 +183,9 @@ Live recognition requires valid Keverd and Supabase configuration. Mocked tests 
 
 ## Android SDK packaging note
 
-The published `com.keverd:fraud-sdk:1.0.0` AAR currently contains an empty `classes.jar`. To keep the build reproducible, `android/app/build.gradle.kts` downloads and compiles the matching official `sources` artifact while retaining the binary package's dependencies and resources. Remove this workaround after Keverd publishes a corrected binary AAR.
+The published `com.keverd:fraud-sdk:1.0.0` AAR currently contains an empty `classes.jar`, so the matching official `sources` artifact is vendored under `android/app/src/main/java/com/keverd/sdk` and compiled directly into the app. The binary package is retained only for its dependencies and resources. Remove this workaround after Keverd publishes a corrected binary AAR.
+
+The vendored sources carry a local patch for payload encryption: `network/PayloadCrypto.kt` implements the `ECDH-P256-AES256GCM` envelope that Keverd's `/v2/fingerprint` requires (ephemeral ECDH P-256 key agreement against `GET /v2/crypto/public-key`, HKDF-SHA256 with info `keverd.fp.v1`, AES-256-GCM), matching the wire format produced by `@keverdjs/agent`. Requests also include a persisted `install_token`, as the web agent does. When the crypto endpoint reports encryption disabled, the SDK falls back to the legacy plaintext body. Re-apply or drop this patch when an envelope-capable SDK release ships.
 
 ## Implementation notes and limitations
 
@@ -209,3 +211,5 @@ Keverd INVALID_REQUEST: Request body must be an encrypted envelope
 ```
 
 The web app collects its event ID with `Keverd.getVisitorData()` and then sends that ID to the banking backend for authoritative verification. Android now follows the same documented collection flow. Login-context collection through `verifyLogin()` is optional and is not required for backend device verification. The backend continues to verify the event ID with its server-side secret key.
+
+Both Android collection methods post to Keverd's `/v2/fingerprint`, which now rejects plaintext bodies. The vendored SDK patch described above wraps the `{ signals, login, install_token }` payload in the encrypted envelope before posting, so collection succeeds and returns an `eventId` for `/api/device-check`.

@@ -23,23 +23,9 @@ require(targetAbis.all { it in supportedAbis }) {
     "targetAbi must be one of: ${supportedAbis.joinToString()}; received ${targetAbis.joinToString()}"
 }
 
-// The published 1.0.0 AAR contains an empty classes.jar. Compile the official
-// sources artifact instead until Keverd publishes a working binary AAR.
-val keverdSourceJar = configurations.create("keverdSourceJar") {
-    isCanBeConsumed = false
-    isCanBeResolved = true
-}
-val keverdSourcesDir = layout.buildDirectory.dir("generated/keverd-sources")
-val unpackKeverdSources = tasks.register<Copy>("unpackKeverdSources") {
-    from({
-        keverdSourceJar.resolve()
-            .filter { it.name.endsWith("-sources.jar") }
-            .map { zipTree(it) }
-    })
-    into(keverdSourcesDir)
-    exclude("META-INF/MANIFEST.MF")
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-}
+// The published 1.0.0 AAR contains an empty classes.jar, so the SDK sources are
+// vendored under src/main/java/com/keverd/sdk (with the ECDH envelope patch).
+// The Maven artifact is kept only for any resources it may carry.
 
 android {
     namespace = "com.keverd.trustbanking"
@@ -79,7 +65,6 @@ android {
         }
     }
     buildFeatures { compose = true; buildConfig = true }
-    sourceSets.getByName("main").java.srcDir(keverdSourcesDir)
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -87,14 +72,7 @@ android {
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) } }
 
-tasks.configureEach {
-    if (name.startsWith("compile") && name.endsWith("Kotlin")) {
-        dependsOn(unpackKeverdSources)
-    }
-}
-
 dependencies {
-    add(keverdSourceJar.name, "com.keverd:fraud-sdk:1.0.0:sources")
     implementation("com.keverd:fraud-sdk:1.0.0")
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
